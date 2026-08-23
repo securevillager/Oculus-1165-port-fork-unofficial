@@ -7,6 +7,7 @@
 [![](http://cf.way2muchnoise.eu/versions/Available%20for_oculus_full.svg)](https://www.curseforge.com/minecraft/mc-mods/oculus/files)
 
 Oculus is an Unofficial Fork of ["Iris"](https://www.curseforge.com/minecraft/mc-mods/irisshaders), made to work with Forge Mod Loader.
+This mod is an Unofficial Fork of ["Oculus"](https://www.curseforge.com/minecraft/mc-mods/oculus), made to work with Forge Mod Loader on 1.16.5.
 
 ## Disclaimer
 Oculus is not and never will be compatible with Optifine!
@@ -22,6 +23,8 @@ Oculus requires [Rubidium](https://www.curseforge.com/minecraft/mc-mods/rubidium
 * Backwards compatibility. All existing ShadersMod / OptiFine shader packs should just work on Oculus, without any modifications required.
 
 * A well-organized codebase. I'd like for working with Oculus code to be a pleasant experience overall.
+
+*I am using ChatGPT to make this mod.
 
 ## Discord
 [![](https://dcbadge.vercel.app/api/server/UCsyn5RS4s)](https://discord.gg/UCsyn5RS4s)

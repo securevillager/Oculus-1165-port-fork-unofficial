@@ -66,6 +66,12 @@ dependencies {
 		transitive = false
 	}
 	shadow("org.slf4j:slf4j-api:1.7.12") // for jcpp
+	// Keep jcpp's relocated SLF4J isolated from the game's logger and provide
+	// the matching no-op binder.  Without this, every client launch emits an
+	// avoidable "StaticLoggerBinder" warning from the shaded Oculus namespace.
+	implementation(shadow("org.slf4j:slf4j-nop:1.7.12")) {
+		transitive = false
+	}
 }
 
 processResources {
