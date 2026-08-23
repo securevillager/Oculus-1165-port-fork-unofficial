@@ -43,8 +43,8 @@ jobs:
 
           version-type: release
 
-          loaders: fabric
+          loaders: forge
 
-          dependencies: sodium | depends | *
+          dependencies: rubidium | depends | *
 
-          version-resolver: latest # Defaults to selecting the latest compatible version of Minecraft, using the tag from the fabric.mod.json
+          game-versions: 1.16.5
