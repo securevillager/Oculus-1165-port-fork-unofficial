@@ -62,8 +62,8 @@ public class EntityVertexBufferWriterNio extends VertexBufferWriterNio implement
 		int i = this.writeOffset;
 		ByteBuffer buffer = this.byteBuffer;
 
-		uSum *= 0.25;
-		vSum *= 0.25;
+		uSum *= 0.25F;
+		vSum *= 0.25F;
 
 		quad.setup(buffer, i, STRIDE);
 
