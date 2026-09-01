@@ -927,9 +927,9 @@ public class Matrix4f implements Externalizable, Cloneable, Matrix4fc {
         float angle = axisAngle.angle;
         double n = Math.sqrt(x*x + y*y + z*z);
         n = 1/n;
-        x *= n;
-        y *= n;
-        z *= n;
+        x = (float) (x * n);
+        y = (float) (y * n);
+        z = (float) (z * n);
         float s = Math.sin(angle);
         float c = Math.cosFromSin(s, angle);
         float omc = 1.0f - c;
