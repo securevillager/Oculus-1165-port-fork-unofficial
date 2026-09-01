@@ -60,8 +60,8 @@ public class EntityVertexBufferWriterUnsafe extends VertexBufferWriterUnsafe imp
 
 		long i = this.writePointer;
 
-		uSum *= 0.25;
-		vSum *= 0.25;
+		uSum *= 0.25f;
+		vSum *= 0.25f;
 
 		quad.setup(writePointer, STRIDE);
 
