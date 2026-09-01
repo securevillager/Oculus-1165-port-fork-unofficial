@@ -59,8 +59,8 @@ public class GlyphVertexBufferWriterUnsafe extends VertexBufferWriterUnsafe impl
 
 		long i = this.writePointer;
 
-		uSum *= 0.25;
-		vSum *= 0.25;
+		uSum *= 0.25F;
+		vSum *= 0.25F;
 
 		quad.setup(writePointer, STRIDE);
 
