@@ -50,7 +50,7 @@ public class MixinTweakFarPlane {
 
 		// Halve the distance of the far plane in the projection matrix from vanilla. Normally, the far plane is 4 times
 		// the view distance, but this makes it so that it is only two times the view distance.
-		tweakedViewDistance *= 0.5;
+		tweakedViewDistance *= 0.5F;
 
 		// Use a minimum distance for the far plane
 		// The real far plane will be 4 times this, so this will result in a far plane of 173 meters.
