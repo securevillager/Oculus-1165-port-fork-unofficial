@@ -62,8 +62,8 @@ public class IrisTextVertexSinkImpl implements IrisTextVertexSink {
 		if (vertexCount == 4) {
 			// TODO: compute this at the head of quad()
 			vertexCount = 0;
-			uSum *= 0.25;
-			vSum *= 0.25;
+			uSum *= 0.25F;
+			vSum *= 0.25F;
 			quad.setup(elementOffset, IrisVertexFormats.TERRAIN.getVertexSize());
 
 			NormalHelper.computeFaceNormal(saveNormal, quad);
