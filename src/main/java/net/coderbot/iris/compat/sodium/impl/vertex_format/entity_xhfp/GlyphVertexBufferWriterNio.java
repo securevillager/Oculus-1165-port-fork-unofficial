@@ -61,8 +61,8 @@ public class GlyphVertexBufferWriterNio extends VertexBufferWriterNio implements
 		int i = this.writeOffset;
 		ByteBuffer buffer = this.byteBuffer;
 
-		uSum *= 0.25;
-		vSum *= 0.25;
+		uSum *= 0.25f;
+		vSum *= 0.25f;
 
 		quad.setup(byteBuffer, writeOffset, STRIDE);
 
