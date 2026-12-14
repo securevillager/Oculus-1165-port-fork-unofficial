@@ -31,4 +31,3 @@ bin/
 run/
 #Patch
 *.patch
-lib/
