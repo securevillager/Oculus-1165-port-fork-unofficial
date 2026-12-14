@@ -2,8 +2,13 @@ package net.coderbot.iris.shaderpack.discovery;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.stream.Collectors;
@@ -18,40 +23,86 @@ public class ShaderpackDirectoryManager {
 		this.root = root;
 	}
 
+	/**
+	 * Copies a shader pack (a zip file or a folder) into the shaderpacks directory.
+	 *
+	 * <p>The copy is all-or-nothing: if anything fails part way through, whatever this method created is removed
+	 * again so that no half-copied pack is left behind. A pack that already exists in the shaderpacks directory is
+	 * never touched or deleted.</p>
+	 *
+	 * @throws FileAlreadyExistsException if a pack with the same name already exists in the shaderpacks directory
+	 * @throws IOException if the pack could not be copied
+	 */
 	public void copyPackIntoDirectory(String name, Path source) throws IOException {
-		Path target = Iris.getShaderpacksDirectory().resolve(name);
+		Path packsDirectory = Iris.getShaderpacksDirectory();
+		Path target = packsDirectory.resolve(name).normalize();
 
-		// Copy the pack file into the shaderpacks folder.
-		Files.copy(source, target);
-		// Zip or other archive files will be copied without issue,
-		// however normal folders will require additional handling below.
+		// Never write outside of the shaderpacks directory, and never treat the directory itself as a pack.
+		if (!target.startsWith(packsDirectory.normalize()) || target.equals(packsDirectory.normalize())) {
+			throw new IOException("Refusing to copy shader pack outside of the shaderpacks directory: " + name);
+		}
 
-		// Manually copy the contents of the pack if it is a folder
-		if (Files.isDirectory(source)) {
-			// Use for loops instead of forEach due to createDirectory throwing an IOException
-			// which requires additional handling when used in a lambda
+		// Checked up front so that the cleanup below can never delete a pack that the user already had.
+		if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+			throw new FileAlreadyExistsException(target.toString());
+		}
 
-			// Copy all sub folders, collected as a list in order to prevent issues with non-ordered sets
-			try (Stream<Path> stream = Files.walk(source)) {
-				for (Path p : stream.filter(Files::isDirectory).collect(Collectors.toList())) {
-					Path folder = source.relativize(p);
+		try {
+			if (Files.isDirectory(source)) {
+				copyDirectory(source, target);
+			} else {
+				// Zip or other archive files can simply be copied as a single file.
+				Files.copy(source, target);
+			}
+		} catch (IOException | RuntimeException e) {
+			deleteQuietly(target);
+			throw e;
+		}
+	}
 
-					if (Files.exists(folder)) {
-						continue;
-					}
-
-					Files.createDirectory(target.resolve(folder));
-				}
+	private static void copyDirectory(Path source, Path target) throws IOException {
+		Files.walkFileTree(source, new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+				// NB: the destination is resolved against the *target* directory. (The old code checked whether the
+				// relative path existed in the game's working directory, which wrongly skipped folders such as
+				// "config" or "mods" and made the file copy below fail with NoSuchFileException.)
+				Files.createDirectories(target.resolve(source.relativize(dir).toString()));
+				return FileVisitResult.CONTINUE;
 			}
 
-			// Copy all non-folder files
-			try (Stream<Path> stream = Files.walk(source)) {
-				for (Path p : stream.filter(p -> !Files.isDirectory(p)).collect(Collectors.toSet())) {
-					Path file = source.relativize(p);
-
-					Files.copy(p, target.resolve(file));
-				}
+			@Override
+			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+				Files.copy(file, target.resolve(source.relativize(file).toString()));
+				return FileVisitResult.CONTINUE;
 			}
+		});
+	}
+
+	/**
+	 * Best-effort recursive delete, used to clean up after a failed copy. Never throws.
+	 */
+	private static void deleteQuietly(Path path) {
+		try {
+			if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+				return;
+			}
+
+			Files.walkFileTree(path, new SimpleFileVisitor<Path>() {
+				@Override
+				public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+					Files.delete(file);
+					return FileVisitResult.CONTINUE;
+				}
+
+				@Override
+				public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+					Files.delete(dir);
+					return FileVisitResult.CONTINUE;
+				}
+			});
+		} catch (IOException | RuntimeException e) {
+			Iris.logger.warn("Failed to clean up partially copied shader pack at " + path, e);
 		}
 	}
 

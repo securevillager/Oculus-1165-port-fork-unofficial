@@ -354,40 +354,40 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	public void onPackListFilesDrop(List<Path> paths) {
 		List<Path> packs = paths.stream().filter(Iris::isValidShaderpack).collect(Collectors.toList());
 
+		// Packs that were actually copied. A failure on one pack must not prevent the remaining packs from being
+		// processed, so we keep going and report the problem afterwards.
+		List<Path> copiedPacks = new ArrayList<>();
+		Component failureNotification = null;
+
 		for (Path pack : packs) {
 			String fileName = pack.getFileName().toString();
 
 			try {
 				Iris.getShaderpacksDirectoryManager().copyPackIntoDirectory(fileName, pack);
+				copiedPacks.add(pack);
 			} catch (FileAlreadyExistsException e) {
-				this.notificationDialog = new TranslatableComponent(
+				failureNotification = new TranslatableComponent(
 						"options.iris.shaderPackSelection.copyErrorAlreadyExists",
 						fileName
 				).withStyle(ChatFormatting.ITALIC, ChatFormatting.RED);
-
-				this.notificationDialogTimer = 100;
-				this.shaderPackList.refresh();
-
-				return;
 			} catch (IOException e) {
 				Iris.logger.warn("Error copying dragged shader pack", e);
 
-				this.notificationDialog = new TranslatableComponent(
+				failureNotification = new TranslatableComponent(
 						"options.iris.shaderPackSelection.copyError",
 						fileName
 				).withStyle(ChatFormatting.ITALIC, ChatFormatting.RED);
-
-				this.notificationDialogTimer = 100;
-				this.shaderPackList.refresh();
-
-				return;
 			}
 		}
 
 		// After copying the relevant files over to the folder, make sure to refresh the shader pack list.
 		this.shaderPackList.refresh();
 
-		if (packs.size() == 0) {
+		if (failureNotification != null) {
+			// At least one pack failed. The failure message takes priority over any success message, since it is the
+			// thing the user needs to act on. Packs that were copied successfully are already in the list.
+			this.notificationDialog = failureNotification;
+		} else if (packs.size() == 0) {
 			// If zero packs were added, then notify the user that the files that they added weren't actually shader
 			// packs.
 
@@ -407,9 +407,9 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 				).withStyle(ChatFormatting.ITALIC, ChatFormatting.RED);
 			}
 
-		} else if (packs.size() == 1) {
+		} else if (copiedPacks.size() == 1) {
 			// In most cases, users will drag a single pack into the selection menu. So, let's special case it.
-			String packName = packs.get(0).getFileName().toString();
+			String packName = copiedPacks.get(0).getFileName().toString();
 
 			this.notificationDialog = new TranslatableComponent(
 					"options.iris.shaderPackSelection.addedPack",
@@ -424,7 +424,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			// in that case.
 			this.notificationDialog = new TranslatableComponent(
 					"options.iris.shaderPackSelection.addedPacks",
-					packs.size()
+					copiedPacks.size()
 			).withStyle(ChatFormatting.ITALIC, ChatFormatting.YELLOW);
 		}
 

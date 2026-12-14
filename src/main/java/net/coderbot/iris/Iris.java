@@ -83,7 +83,7 @@ public class Iris {
 	private static ShaderPack currentPack;
 	private static String currentPackName;
 	private static final boolean sodiumInstalled = FMLLoader.getLoadingModList().getModFileById("rubidium") != null;
-	private static boolean initialized;
+	private static volatile boolean initialized;
 
 	private static PipelineManager pipelineManager;
 	private static IrisConfig irisConfig;
@@ -101,14 +101,19 @@ public class Iris {
 	private static String IRIS_VERSION;
 	private static boolean fallback;
 
-	// Wrapped in try-catch due to early initializing class
+	/**
+	 * Constructed exactly once, by Forge, when mods are loaded.
+	 *
+	 * <p>Note: this must not be constructed manually. Early initialization (config + key mappings) is done by the
+	 * static {@link #onEarlyInitialize()} instead, so that there is only ever a single Iris instance and its event
+	 * listeners are registered exactly once. Failures here are intentionally not swallowed: if registering the
+	 * listeners fails, Forge should report it rather than starting with a silently broken mod.</p>
+	 */
 	public Iris() {
-		try {
-			FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onInitializeClient);
-			MinecraftForge.EVENT_BUS.addListener(this::onKeyInput);
+		FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onInitializeClient);
+		MinecraftForge.EVENT_BUS.addListener(this::onKeyInput);
 
-			ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.DISPLAYTEST, () -> Pair.of(() -> FMLNetworkConstants.IGNORESERVERONLY, (a, b) -> true));
-		}catch(Exception ignored) {}
+		ModLoadingContext.get().registerExtensionPoint(ExtensionPoint.DISPLAYTEST, () -> Pair.of(() -> FMLNetworkConstants.IGNORESERVERONLY, (a, b) -> true));
 	}
 
     /**
@@ -120,7 +125,13 @@ public class Iris {
 	 *
 	 * <p>This is called right before options are loaded, so we can add key bindings here.</p>
 	 */
-	public void onEarlyInitialize() {
+	public static synchronized void onEarlyInitialize() {
+		if (initialized) {
+			// Already done. This can legitimately be reached more than once (the Options#load hook and the
+			// client setup safety net below), and must not recreate the config or the key mappings.
+			return;
+		}
+
 		try {
 			if (!Files.exists(getShaderpacksDirectory())) {
 				Files.createDirectories(getShaderpacksDirectory());
@@ -147,6 +158,10 @@ public class Iris {
 	}
 	
 	public void onInitializeClient(final FMLClientSetupEvent event) {
+		// Normally already done by the Options#load hook. If that hook did not run for some reason, do it now rather
+		// than registering null key mappings.
+		onEarlyInitialize();
+
 		IRIS_VERSION = ModList.get().getModContainerById(MODID).get().getModInfo().getVersion().toString();
 		ClientRegistry.registerKeyBinding(reloadKeybind);
 		ClientRegistry.registerKeyBinding(toggleShadersKeybind);
@@ -193,6 +208,11 @@ public class Iris {
 	}
 
 	public static void handleKeybinds(Minecraft minecraft) {
+		if (!initialized || reloadKeybind == null || toggleShadersKeybind == null || shaderpackScreenKeybind == null) {
+			// Key input can arrive before early initialization has created the key mappings.
+			return;
+		}
+
 		if (reloadKeybind.consumeClick()) {
 			try {
 				reload();
@@ -359,6 +379,9 @@ public class Iris {
 			logger.error("Failed to load the shaderpack \"{}\"!", name);
 			logger.error("", e);
 
+			// The pack is not going to be used, so do not keep its zip open.
+			closeZipFileSystem();
+
 			return false;
 		}
 
@@ -374,26 +397,38 @@ public class Iris {
 		FileSystem zipSystem = FileSystems.newFileSystem(shaderpackPath, Iris.class.getClassLoader());
 		zipFileSystem = zipSystem;
 
-		// Should only be one root directory for a zip shaderpack
-		Path root = zipSystem.getRootDirectories().iterator().next();
+		Optional<Path> shadersDirectory = Optional.empty();
 
-		Path potentialShaderDir = zipSystem.getPath("shaders");
+		try {
+			// Should only be one root directory for a zip shaderpack
+			Path root = zipSystem.getRootDirectories().iterator().next();
 
-		// If the shaders dir was immediately found return it
-		// Otherwise, manually search through each directory path until it ends with "shaders"
-		if (Files.exists(potentialShaderDir)) {
-			return Optional.of(potentialShaderDir);
-		}
+			Path potentialShaderDir = zipSystem.getPath("shaders");
 
-		// Sometimes shaderpacks have their shaders directory within another folder in the shaderpack
-		// For example Sildurs-Vibrant-Shaders.zip/shaders
-		// While other packs have Trippy-Shaderpack-master.zip/Trippy-Shaderpack-master/shaders
-		// This makes it hard to determine what is the actual shaders dir
-		try (Stream<Path> stream = Files.walk(root)) {
-			return stream
-					.filter(Files::isDirectory)
-					.filter(path -> path.endsWith("shaders"))
-					.findFirst();
+			// If the shaders dir was immediately found return it
+			// Otherwise, manually search through each directory path until it ends with "shaders"
+			if (Files.exists(potentialShaderDir)) {
+				shadersDirectory = Optional.of(potentialShaderDir);
+			} else {
+				// Sometimes shaderpacks have their shaders directory within another folder in the shaderpack
+				// For example Sildurs-Vibrant-Shaders.zip/shaders
+				// While other packs have Trippy-Shaderpack-master.zip/Trippy-Shaderpack-master/shaders
+				// This makes it hard to determine what is the actual shaders dir
+				try (Stream<Path> stream = Files.walk(root)) {
+					shadersDirectory = stream
+							.filter(Files::isDirectory)
+							.filter(path -> path.endsWith("shaders"))
+							.findFirst();
+				}
+			}
+
+			return shadersDirectory;
+		} finally {
+			// Do not leave the zip open if we are not going to use anything from it (no shaders directory, or an
+			// exception while searching). Otherwise it would stay open until the next reload.
+			if (!shadersDirectory.isPresent()) {
+				closeZipFileSystem();
+			}
 		}
 	}
 
@@ -426,7 +461,7 @@ public class Iris {
 			irisConfig.setDebugEnabled(enable);
 			irisConfig.save();
 		} catch (IOException e) {
-			e.printStackTrace();
+			logger.error("Failed to save the Oculus config after changing the debug setting", e);
 		}
 	}
 
@@ -438,8 +473,9 @@ public class Iris {
 				// NB: config properties are specified to be encoded with ISO-8859-1 by OptiFine,
 				//     so we don't need to do the UTF-8 workaround here.
 				properties.load(is);
-			} catch (IOException e) {
-				// TODO: Better error handling
+			} catch (IOException | IllegalArgumentException e) {
+				// IllegalArgumentException: Properties#load rejects malformed \\uXXXX escapes
+				logger.warn("Could not read the shader pack settings file \"" + path + "\"; its saved values will be ignored", e);
 				return Optional.empty();
 			}
 		}
@@ -462,7 +498,8 @@ public class Iris {
 				properties.store(out, null);
 			}
 		} catch (IOException e) {
-			// TODO: Better error handling
+			// Not fatal (the shader pack still loads), but the user's settings will not persist, so make it visible.
+			logger.warn("Could not save the shader pack settings file \"" + path + "\"; your changes may not be remembered", e);
 		}
 	}
 
@@ -587,14 +624,27 @@ public class Iris {
 		// Close the zip filesystem that the shaderpack was loaded from
 		//
 		// This prevents a FileSystemAlreadyExistsException when reloading shaderpacks.
-		if (zipFileSystem != null) {
-			try {
-				zipFileSystem.close();
-			} catch (NoSuchFileException e) {
-				logger.warn("Failed to close the shaderpack zip when reloading because it was deleted, proceeding anyways.");
-			} catch (IOException e) {
-				logger.error("Failed to close zip file system?", e);
-			}
+		closeZipFileSystem();
+	}
+
+	/**
+	 * Closes (and forgets) the zip file system that the current shaderpack was loaded from, if there is one.
+	 * Safe to call repeatedly.
+	 */
+	private static void closeZipFileSystem() {
+		FileSystem zip = zipFileSystem;
+		zipFileSystem = null;
+
+		if (zip == null) {
+			return;
+		}
+
+		try {
+			zip.close();
+		} catch (NoSuchFileException e) {
+			logger.warn("Failed to close the shaderpack zip because it was deleted, proceeding anyways.");
+		} catch (IOException e) {
+			logger.error("Failed to close zip file system?", e);
 		}
 	}
 

@@ -41,7 +41,7 @@ public class PropertiesPreprocessor {
 				try {
 					pp.addMacro(name, value);
 				} catch (LexerException e) {
-					e.printStackTrace();
+					Iris.logger.error("Failed to define the macro \"" + name + "\" while preprocessing shader properties", e);
 				}
 			});
 
@@ -65,7 +65,7 @@ public class PropertiesPreprocessor {
 				preprocessor.addMacro(envDefine.getKey(), envDefine.getValue());
 			}
 		} catch (LexerException e) {
-			e.printStackTrace();
+			Iris.logger.error("Failed to define an environment macro while preprocessing shader properties", e);
 		}
 
 		return process(preprocessor, source);

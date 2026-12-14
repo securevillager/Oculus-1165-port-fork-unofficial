@@ -11,7 +11,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TranslatableComponent;
 
 public class IrisVideoSettings {
-	public static int shadowDistance = 32;
+	/** Bounds of the "max shadow distance" setting, in chunks. Shared by the config loader and both sliders. */
+	public static final int MIN_SHADOW_DISTANCE = 0;
+	public static final int MAX_SHADOW_DISTANCE = 32;
+	public static final int DEFAULT_SHADOW_DISTANCE = 32;
+
+	public static int shadowDistance = DEFAULT_SHADOW_DISTANCE;
 
 	// TODO: Tell the user to check in the shader options once that's supported.
 	private static final Component DISABLED_TOOLTIP = new TranslatableComponent("options.iris.shadowDistance.disabled");
@@ -30,7 +35,7 @@ public class IrisVideoSettings {
 				.orElse(true);
 	}
 
-	public static final ProgressOption RENDER_DISTANCE = new ShadowDistanceOption("options.iris.shadowDistance", 0.0D, 32.0D, 1.0F, (gameOptions) -> {
+	public static final ProgressOption RENDER_DISTANCE = new ShadowDistanceOption("options.iris.shadowDistance", (double) MIN_SHADOW_DISTANCE, (double) MAX_SHADOW_DISTANCE, 1.0F, (gameOptions) -> {
 		return (double) getOverriddenShadowDistance(shadowDistance);
 	}, (gameOptions, viewDistance) -> {
 		double outputShadowDistance = viewDistance;
@@ -38,7 +43,7 @@ public class IrisVideoSettings {
 		try {
 			Iris.getIrisConfig().save();
 		} catch (IOException e) {
-			e.printStackTrace();
+			Iris.logger.error("Failed to save the Oculus config after changing the shadow distance", e);
 		}
 	}, (gameOptions, option) -> {
 		int d = (int) option.get(gameOptions);

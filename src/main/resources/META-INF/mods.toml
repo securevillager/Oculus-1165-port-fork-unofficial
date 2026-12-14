@@ -7,6 +7,32 @@ version="${version}"
 displayName="Oculus"
 logoFile="oculus-logo.png"
 authors="coderbot, IMS212, Justsnoopy30, FoundationGames"
+credits="Unofficial 1.16.5 Forge port fork. Based on Oculus by Asek3, itself an unofficial Forge port of Iris by the Iris contributors."
 description='''
 Unofficial Fork of "Iris", made to work with FML
 '''
+
+# Dependencies. Without these Forge cannot report a missing or incompatible Rubidium/Forge/Minecraft with a clear
+# message, and Oculus' Mixins (which target Rubidium internals) would crash at startup instead.
+[[dependencies.oculus]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.16.5]"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.oculus]]
+    modId="forge"
+    mandatory=true
+    versionRange="[36,)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Oculus is compiled against Rubidium 0.2.13 (see build.gradle) and its Sodium-compat Mixins target Rubidium's
+# internal classes. Raise the lower bound / add an upper bound here whenever a different Rubidium is verified.
+[[dependencies.oculus]]
+    modId="rubidium"
+    mandatory=true
+    versionRange="[0.2.13,)"
+    ordering="AFTER"
+    side="CLIENT"

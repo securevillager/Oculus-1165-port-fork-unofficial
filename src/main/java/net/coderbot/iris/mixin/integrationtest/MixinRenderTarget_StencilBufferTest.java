@@ -14,9 +14,9 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
  * Tests switching the depth texture of the main Minecraft render target to use a stencil buffer, to ensure that
  * Iris remains compatible. Iris should continue to have good performance & should not spam the log with errors.
  *
- * This mixin is not enabled by default. To enable integration tests, add the mixins.iris.integrationtest.json file
- * to the fabric.mod.json mixins list. Note that you'll also want to test if this works with the GL 3.0 framebuffer
- * blit path, by manually disabling the GL 4.3 copy path.
+ * This mixin is not enabled by default. To enable integration tests, add "mixins.oculus.integrationtest.json"
+ * to the loom.forge.mixinConfigs list in build.gradle. Note that you'll also want to test if this works with the
+ * GL 3.0 framebuffer blit path, by manually disabling the GL 4.3 copy path.
  *
  * Previous issues:
  *

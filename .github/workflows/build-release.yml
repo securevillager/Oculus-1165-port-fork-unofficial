@@ -14,35 +14,62 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: 17
-      - name: Cache Brachyura directory
+
+      - name: Cache Gradle
         uses: actions/cache@v4
         with:
           path: |
-            .brachyura
-            ~/.brachyura
-          key: ${{ runner.os }}-brachyura-${{ hashFiles('**/Buildscript.java') }}
-          restore-keys: ${{ runner.os }}-brachyura
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            .gradle
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
 
-      - name: Build with Brachyura
-        run: java -jar brachyura-bootstrap-0.jar build
+      - name: Build with Gradle
+        run: |
+          chmod +x gradlew
+          ./gradlew build
 
-      - name: Upload artifacts to Modrinth, Curseforge and GitHub
+      # build/libs also contains the -dev, -shadow and -sources jars; only the remapped mod jar is a release.
+      - name: Select the release jar
+        run: |
+          mkdir -p release-jars
+          for f in build/libs/*.jar; do
+            case "$f" in
+              *-dev.jar|*-shadow.jar|*-sources.jar|*-sources-dev.jar|*-dev-shadow.jar) continue ;;
+            esac
+            cp "$f" release-jars/
+          done
+          ls -l release-jars
+          test -n "$(ls -A release-jars)"
+
+      - name: Upload the jar to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG_NAME" release-jars/*.jar --clobber
+
+      # Optional: publish to Modrinth / CurseForge. This only runs once the repository owner has configured the
+      # project IDs as repository *variables* (MODRINTH_ID / CURSEFORGE_ID) and the API tokens as *secrets*
+      # (MODRINTH_TOKEN / CURSEFORGE_TOKEN). Nothing is ever published to another project by default.
+      - name: Publish to Modrinth / CurseForge
+        if: ${{ vars.MODRINTH_ID != '' || vars.CURSEFORGE_ID != '' }}
         uses: Kir-Antipov/mc-publish@v3.3.1
         with:
-          modrinth-id: YL57xq9U
+          modrinth-id: ${{ vars.MODRINTH_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
 
-          curseforge-id: 455508
+          curseforge-id: ${{ vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
 
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-          files: build/libs/!(*-@(dev|sources|all)).jar
+          files: release-jars/*.jar
 
           version-type: release
 

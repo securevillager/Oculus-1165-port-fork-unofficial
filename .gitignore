@@ -29,3 +29,6 @@ bin/
 *.DS_Store
 
 run/
+#Patch
+*.patch
+lib/

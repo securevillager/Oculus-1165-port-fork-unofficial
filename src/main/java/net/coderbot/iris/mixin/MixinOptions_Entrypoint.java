@@ -21,6 +21,6 @@ public class MixinOptions_Entrypoint {
 		}
 
 		iris$initialized = true;
-		new Iris().onEarlyInitialize();
+		Iris.onEarlyInitialize();
 	}
 }

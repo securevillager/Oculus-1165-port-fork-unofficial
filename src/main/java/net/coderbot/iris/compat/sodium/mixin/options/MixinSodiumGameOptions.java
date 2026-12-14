@@ -23,7 +23,7 @@ public class MixinSodiumGameOptions {
 				Iris.getIrisConfig().save();
 			}
 		} catch (IOException e) {
-			e.printStackTrace();
+			Iris.logger.error("Failed to save the Oculus config when Rubidium options were written", e);
 		}
 	}
 }

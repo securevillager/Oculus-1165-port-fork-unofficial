@@ -1,4 +1,4 @@
 contact_links:
-  - name: Join the Discord for support using Oculus!
+  - name: Oculus community Discord (linked from the upstream project)
     url: https://discord.com/invite/UCsyn5RS4s
-    about: It's easier for our support staff to help you through our Discord server, so please if you are looking for support, go there. Of course, if you have found an actual bug/crash, please open an issue.
+    about: For general help using Oculus you can ask in the community Discord. If you have found an actual bug/crash in this fork, please open an issue here.

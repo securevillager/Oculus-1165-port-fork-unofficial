@@ -3,8 +3,10 @@ package net.coderbot.iris.config;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -34,18 +36,12 @@ public class IrisConfig {
 	 */
 	private boolean enableDebugOptions;
 
-	/**
-	 * If the update notification should be disabled or not.
-	 */
-	private boolean disableUpdateMessage;
-
 	private final Path propertiesPath;
 
 	public IrisConfig(Path propertiesPath) {
 		shaderPackName = null;
 		enableShaders = true;
 		enableDebugOptions = false;
-		disableUpdateMessage = false;
 		this.propertiesPath = propertiesPath;
 	}
 
@@ -103,10 +99,6 @@ public class IrisConfig {
 		return enableDebugOptions;
 	}
 
-	public boolean shouldDisableUpdateMessage() {
-		return disableUpdateMessage;
-	}
-
 	public void setDebugEnabled(boolean enabled) {
 		enableDebugOptions = enabled;
 	}
@@ -119,11 +111,14 @@ public class IrisConfig {
 	}
 
 	/**
-	 * loads the config file and then populates the string, int, and boolean entries with the parsed entries
+	 * loads the config file and then populates the string, int, and boolean entries with the parsed entries.
 	 *
-	 * @throws IOException if the file cannot be loaded
+	 * <p>Invalid or out-of-range values are replaced with defaults (and logged) rather than being used as-is, and
+	 * the corrected config is written back. Each value is validated on its own, so one bad value never resets the
+	 * others.</p>
+	 *
+	 * @throws IOException if the file cannot be loaded or is malformed
 	 */
-
 	public void load() throws IOException {
 		if (!Files.exists(propertiesPath)) {
 			return;
@@ -133,44 +128,104 @@ public class IrisConfig {
 		// NB: This uses ISO-8859-1 with unicode escapes as the encoding
 		try (InputStream is = Files.newInputStream(propertiesPath)) {
 			properties.load(is);
-		}
-		shaderPackName = properties.getProperty("shaderPack");
-		enableShaders = !"false".equals(properties.getProperty("enableShaders"));
-		enableDebugOptions = "true".equals(properties.getProperty("enableDebugOptions"));
-		disableUpdateMessage = "true".equals(properties.getProperty("disableUpdateMessage"));
-		try {
-			IrisVideoSettings.shadowDistance = Integer.parseInt(properties.getProperty("maxShadowRenderDistance", "32"));
-			IrisVideoSettings.colorSpace = ColorSpace.valueOf(properties.getProperty("colorSpace", "SRGB"));
 		} catch (IllegalArgumentException e) {
-			Iris.logger.error("Shadow distance setting reset; value is invalid.");
-			IrisVideoSettings.shadowDistance = 32;
-			IrisVideoSettings.colorSpace = ColorSpace.SRGB;
-			save();
+			// Properties#load throws this unchecked exception for malformed \\uXXXX escapes. Report it like any other
+			// unreadable config so that callers fall back to defaults instead of crashing.
+			throw new IOException("The config file " + propertiesPath + " is malformed", e);
 		}
 
-		if (shaderPackName != null) {
-			if (shaderPackName.equals("(internal)") || shaderPackName.isEmpty()) {
-				shaderPackName = null;
+		boolean correctedInvalidValue = false;
+
+		shaderPackName = properties.getProperty("shaderPack");
+		if (shaderPackName != null && (shaderPackName.equals("(internal)") || shaderPackName.isEmpty())) {
+			shaderPackName = null;
+		}
+
+		enableShaders = !"false".equals(properties.getProperty("enableShaders"));
+		enableDebugOptions = "true".equals(properties.getProperty("enableDebugOptions"));
+
+		String rawShadowDistance = properties.getProperty("maxShadowRenderDistance");
+		if (rawShadowDistance == null) {
+			IrisVideoSettings.shadowDistance = IrisVideoSettings.DEFAULT_SHADOW_DISTANCE;
+		} else {
+			try {
+				int parsed = Integer.parseInt(rawShadowDistance.trim());
+				int clamped = clampShadowDistance(parsed);
+
+				if (clamped != parsed) {
+					Iris.logger.warn("maxShadowRenderDistance (" + parsed + ") is outside of the allowed range "
+						+ IrisVideoSettings.MIN_SHADOW_DISTANCE + "-" + IrisVideoSettings.MAX_SHADOW_DISTANCE
+						+ ", using " + clamped + " instead.");
+					correctedInvalidValue = true;
+				}
+
+				IrisVideoSettings.shadowDistance = clamped;
+			} catch (NumberFormatException e) {
+				Iris.logger.error("maxShadowRenderDistance (\"" + rawShadowDistance + "\") is not a number, resetting it to the default.");
+				IrisVideoSettings.shadowDistance = IrisVideoSettings.DEFAULT_SHADOW_DISTANCE;
+				correctedInvalidValue = true;
 			}
 		}
+
+		String rawColorSpace = properties.getProperty("colorSpace");
+		if (rawColorSpace == null) {
+			IrisVideoSettings.colorSpace = ColorSpace.SRGB;
+		} else {
+			try {
+				IrisVideoSettings.colorSpace = ColorSpace.valueOf(rawColorSpace.trim());
+			} catch (IllegalArgumentException e) {
+				Iris.logger.error("colorSpace (\"" + rawColorSpace + "\") is not a known color space, resetting it to SRGB.");
+				IrisVideoSettings.colorSpace = ColorSpace.SRGB;
+				correctedInvalidValue = true;
+			}
+		}
+
+		if (correctedInvalidValue) {
+			save();
+		}
+	}
+
+	private static int clampShadowDistance(int distance) {
+		return Math.max(IrisVideoSettings.MIN_SHADOW_DISTANCE, Math.min(IrisVideoSettings.MAX_SHADOW_DISTANCE, distance));
 	}
 
 	/**
 	 * Serializes the config into a file. Should be called whenever any config values are modified.
 	 *
+	 * <p>The file is written to a temporary file next to the config and then moved into place, so a crash or a full
+	 * disk part way through cannot leave a truncated config behind.</p>
+	 *
 	 * @throws IOException file exceptions
 	 */
-	public void save() throws IOException {
+	public synchronized void save() throws IOException {
 		Properties properties = new Properties();
 		properties.setProperty("shaderPack", getShaderPackName().orElse(""));
 		properties.setProperty("enableShaders", enableShaders ? "true" : "false");
 		properties.setProperty("enableDebugOptions", enableDebugOptions ? "true" : "false");
-		properties.setProperty("disableUpdateMessage", disableUpdateMessage ? "true" : "false");
 		properties.setProperty("maxShadowRenderDistance", String.valueOf(IrisVideoSettings.shadowDistance));
 		properties.setProperty("colorSpace", IrisVideoSettings.colorSpace.name());
-		// NB: This uses ISO-8859-1 with unicode escapes as the encoding
-		try (OutputStream os = Files.newOutputStream(propertiesPath)) {
-			properties.store(os, COMMENT);
+
+		Path temporaryPath = propertiesPath.resolveSibling(propertiesPath.getFileName() + ".tmp");
+
+		try {
+			// NB: This uses ISO-8859-1 with unicode escapes as the encoding
+			try (OutputStream os = Files.newOutputStream(temporaryPath)) {
+				properties.store(os, COMMENT);
+			}
+
+			try {
+				Files.move(temporaryPath, propertiesPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temporaryPath, propertiesPath, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} catch (IOException | RuntimeException e) {
+			try {
+				Files.deleteIfExists(temporaryPath);
+			} catch (IOException ignored) {
+				// Nothing more can be done; the original failure is the one worth reporting.
+			}
+
+			throw e;
 		}
 	}
 }

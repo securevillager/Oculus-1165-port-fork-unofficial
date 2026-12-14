@@ -305,7 +305,9 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 					if (Files.exists(sourceTxtPath)) {
 						try (InputStream in = Files.newInputStream(sourceTxtPath)) {
 							toSave.load(in);
-						} catch (IOException ignored) {}
+						} catch (IOException e) {
+							Iris.logger.warn("Could not read the saved shader settings at \"" + sourceTxtPath + "\"; exporting without them", e);
+						}
 					}
 
 					// Save properties to user determined file

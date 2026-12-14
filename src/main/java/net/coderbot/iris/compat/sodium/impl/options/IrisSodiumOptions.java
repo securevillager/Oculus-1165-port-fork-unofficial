@@ -22,13 +22,13 @@ public class IrisSodiumOptions {
 		OptionImpl<Options, Integer> maxShadowDistanceSlider = OptionImpl.createBuilder(int.class, vanillaOpts)
 				.setName(new TranslatableComponent("options.iris.shadowDistance"))
 				.setTooltip(new TranslatableComponent("options.iris.shadowDistance.sodium_tooltip"))
-				.setControl(option -> new SliderControl(option, 0, 32, 1, ControlValueFormatter.quantity("options.chunks")))
+				.setControl(option -> new SliderControl(option, IrisVideoSettings.MIN_SHADOW_DISTANCE, IrisVideoSettings.MAX_SHADOW_DISTANCE, 1, ControlValueFormatter.quantity("options.chunks")))
 				.setBinding((options, value) -> {
 							IrisVideoSettings.shadowDistance = value;
 							try {
 								Iris.getIrisConfig().save();
 							} catch (IOException e) {
-								e.printStackTrace();
+								Iris.logger.error("Failed to save the Oculus config after changing the shadow distance", e);
 							}
 						},
 						options -> IrisVideoSettings.getOverriddenShadowDistance(IrisVideoSettings.shadowDistance))
@@ -52,7 +52,7 @@ public class IrisSodiumOptions {
 							try {
 								Iris.getIrisConfig().save();
 							} catch (IOException e) {
-								e.printStackTrace();
+								Iris.logger.error("Failed to save the Oculus config after changing the color space", e);
 							}
 						},
 						options -> IrisVideoSettings.colorSpace)

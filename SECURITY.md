@@ -1,21 +1,18 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+This is an unofficial fork of Oculus for Minecraft 1.16.5 (Forge). Only the latest release of this fork is
+supported; fixes are not backported to older builds.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please do not open a public issue containing exploit details.
 
-Use this section to tell people how to report a vulnerability.
+- If private vulnerability reporting is enabled for this repository, use **Security -> Report a vulnerability**.
+- Otherwise, open an issue that only says you have a security report (no technical details) and a maintainer will
+  arrange a private channel.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+This mod is a client-side renderer; the most relevant classes of problem are unsafe handling of untrusted shader
+packs / resource packs (for example path handling when loading or copying packs) and crashes triggered by
+crafted pack contents.

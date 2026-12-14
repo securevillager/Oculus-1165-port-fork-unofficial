@@ -1,2 +1,7 @@
-github: # Replace with up to 4 GitHub Sponsors-enabled usernames e.g., [user1, user2]
-patreon: coderbot
+# Funding links shown by the GitHub "Sponsor" button.
+#
+# Intentionally empty: this is an unofficial fork, and the previous entry pointed at the upstream Iris author
+# rather than at the maintainers of this fork. Add the maintainers' own links here, e.g.:
+#
+# github: [your-github-username]
+# patreon: your-patreon-name
