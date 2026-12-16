@@ -17,10 +17,12 @@ import net.minecraftforge.fml.loading.FMLLoader;
 public class IrisSodiumCompatMixinPlugin implements IMixinConfigPlugin {
 	
 	public static boolean isRubidiumLoaded;
+	private static boolean isEmbeddiumLoaded;
 
 	@Override
 	public void onLoad(String mixinPackage) {
 		isRubidiumLoaded = FMLLoader.getLoadingModList().getModFileById("rubidium") != null;
+		isEmbeddiumLoaded = FMLLoader.getLoadingModList().getModFileById("embeddium") != null;
 	}
 
 	@Override
@@ -30,7 +32,13 @@ public class IrisSodiumCompatMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-		return isRubidiumLoaded;
+		if (!isRubidiumLoaded) {
+			return false;
+		}
+
+		// Embeddium advertises the Rubidium compatibility mod ID, but does not
+		// provide MatrixUtil used by this Rubidium-specific mixin.
+		return !isEmbeddiumLoaded || !mixinClassName.endsWith("MixinBufferBuilder_IntrinsicSeparateAo");
 	}
 
 	@Override
