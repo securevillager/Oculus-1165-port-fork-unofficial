@@ -121,7 +121,7 @@ public class Iris {
 	 * some very basic setup, config loading, and environment checks.
 	 *
 	 * <p>This is roughly equivalent to Fabric Loader's ClientModInitializer#onInitializeClient entrypoint, except
-	 * it's entirely cross platform & we get to decide its exact semantics.</p>
+	 * it's entirely cross-platform & we get to decide its exact semantics.</p>
 	 *
 	 * <p>This is called right before options are loaded, so we can add key bindings here.</p>
 	 */
@@ -425,7 +425,7 @@ public class Iris {
 			return shadersDirectory;
 		} finally {
 			// Do not leave the zip open if we are not going to use anything from it (no shaders directory, or an
-			// exception while searching). Otherwise it would stay open until the next reload.
+			// exception while searching). Otherwise, it would stay open until the next reload.
 			if (!shadersDirectory.isPresent()) {
 				closeZipFileSystem();
 			}
@@ -562,7 +562,7 @@ public class Iris {
 				getShaderPackOptionQueue().put(key, properties.getProperty(key)));
 	}
 
-	// Used in favor of resetShaderPackOptions as the aforementioned requires the pack to be reloaded
+	// Used in favor of resetShaderPackOptions as the aforementioned requirements the pack to be reloaded
 	public static void queueDefaultShaderPackOptionValues() {
 		clearShaderPackOptionQueue();
 
